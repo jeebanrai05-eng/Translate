@@ -91,7 +91,12 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Build Signed Release APK
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: |
+          if [ -z "${STORE_PASSWORD:-}" ] || [ -z "${KEY_PASSWORD:-}" ] || [ ! -f "${KEYSTORE_PATH:-}" ]; then
+            echo "::error::Missing keystore file or signing password environment variable."
+            exit 1
+          fi
+          gradle assembleRelease --no-daemon --no-configuration-cache --stacktrace
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v7
