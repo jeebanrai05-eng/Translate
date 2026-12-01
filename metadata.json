@@ -1,0 +1,6 @@
+{
+  "name": "Language Translator Pro",
+  "description": "Production-ready Android Language Translator featuring offline ML Kit translation, voice speech-to-text & TTS, two-person conversation mode, CameraX & gallery OCR translation, local Room history & favorites, and a live English dictionary.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

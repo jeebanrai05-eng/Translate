@@ -1,0 +1,11 @@
+{
+  "versionCode": 2,
+  "versionName": "1.0.1",
+  "releaseDate": "2026-12-01",
+  "changelog": [
+    "Set Light Mode as default theme",
+    "Added self-hosted version.json Self Update checker",
+    "Improved ML Kit translator caching and stability"
+  ],
+  "updateUrl": ""
+}
