@@ -48,14 +48,25 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          KEYSTORE_FILE="${{ github.workspace }}/my-upload-key.jks"
           if [ -n "$KEYSTORE_BASE64" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "${{ github.workspace }}/my-upload-key.jks"
-            echo "KEYSTORE_PATH=${{ github.workspace }}/my-upload-key.jks" >> "$GITHUB_ENV"
+            if [ -z "$STORE_PASSWORD" ]; then
+              echo "::error::KEYSTORE_BASE64 secret is set, but STORE_PASSWORD secret is missing."
+              exit 1
+            fi
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KEYSTORE_FILE"
+            FINAL_STORE_PASS="$STORE_PASSWORD"
+            FINAL_KEY_PASS="${KEY_PASSWORD:-$STORE_PASSWORD}"
+            if ! keytool -list -keystore "$KEYSTORE_FILE" -storepass "$FINAL_STORE_PASS" -alias upload >/dev/null 2>&1; then
+              echo "::error::Failed to verify keystore with alias 'upload' and STORE_PASSWORD. Ensure the keystore contains alias 'upload' and STORE_PASSWORD/KEYSTORE_BASE64 are valid."
+              exit 1
+            fi
+            echo "Decoded release keystore and verified alias 'upload'."
           else
             echo "No KEYSTORE_BASE64 secret configured; generating release keystore for build."
             TEMP_PASS="release_ci_keystore_pass"
             keytool -genkeypair -v \
-              -keystore "${{ github.workspace }}/my-upload-key.jks" \
+              -keystore "$KEYSTORE_FILE" \
               -storetype JKS \
               -keyalg RSA \
               -keysize 2048 \
@@ -64,13 +75,23 @@ jobs:
               -storepass "$TEMP_PASS" \
               -keypass "$TEMP_PASS" \
               -dname "CN=Language Translator Pro, O=Language Translator Pro, C=NP"
-            echo "KEYSTORE_PATH=${{ github.workspace }}/my-upload-key.jks" >> "$GITHUB_ENV"
-            echo "STORE_PASSWORD=$TEMP_PASS" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=$TEMP_PASS" >> "$GITHUB_ENV"
+            FINAL_STORE_PASS="$TEMP_PASS"
+            FINAL_KEY_PASS="$TEMP_PASS"
           fi
+          echo "::add-mask::$FINAL_STORE_PASS"
+          echo "::add-mask::$FINAL_KEY_PASS"
+          {
+            echo "KEYSTORE_PATH=$KEYSTORE_FILE"
+            echo "STORE_PASSWORD<<__EOF_STORE__"
+            printf '%s\n' "$FINAL_STORE_PASS"
+            echo "__EOF_STORE__"
+            echo "KEY_PASSWORD<<__EOF_KEY__"
+            printf '%s\n' "$FINAL_KEY_PASS"
+            echo "__EOF_KEY__"
+          } >> "$GITHUB_ENV"
 
       - name: Build Signed Release APK
-        run: gradle assembleRelease --no-daemon
+        run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v7
